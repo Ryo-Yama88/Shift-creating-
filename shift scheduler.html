@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シフト作成アプリ</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #ffffff; --bg2: #f5f5f3; --bg3: #efefec;
+  --text: #1a1a18; --text2: #6b6b67; --text3: #a0a09c;
+  --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+  --radius: 8px; --radius-lg: 12px;
+  --blue: #185FA5; --green: #3B6D11; --amber: #854F0B; --red: #A32D2D;
+  --blue-bg: #E6F1FB; --green-bg: #EAF3DE; --amber-bg: #FAEEDA; --red-bg: #FCEBEB;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1e1c; --bg2: #2a2a27; --bg3: #333330;
+    --text: #f0efe8; --text2: #a8a8a2; --text3: #6b6b67;
+    --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+    --blue: #85B7EB; --green: #97C459; --amber: #EF9F27; --red: #F09595;
+    --blue-bg: #0C447C; --green-bg: #27500A; --amber-bg: #633806; --red-bg: #791F1F;
+  }
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', sans-serif; font-size: 14px; color: var(--text); background: var(--bg3); min-height: 100vh; }
+.app-wrapper { max-width: 900px; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 18px; font-weight: 600; margin-bottom: 2px; }
+.sub { font-size: 12px; color: var(--text2); }
+.top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; background: var(--bg); border-radius: var(--radius-lg); padding: 12px 16px; border: 0.5px solid var(--border); }
+.month-nav { display: flex; align-items: center; gap: 8px; }
+.month-nav button { border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); border-radius: var(--radius); width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.month-nav button:hover { background: var(--bg2); }
+.tabs { display: flex; gap: 2px; background: var(--bg2); border-radius: var(--radius-lg); padding: 4px; margin-bottom: 1rem; }
+.tab { flex: 1; padding: 8px; border: none; background: none; cursor: pointer; font-size: 13px; color: var(--text2); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.tab.active { background: var(--bg); color: var(--text); font-weight: 500; box-shadow: 0 0 0 0.5px var(--border2); }
+.tab:hover:not(.active) { background: var(--bg3); color: var(--text); }
+.section { display: none; }
+.section.active { display: block; }
+.card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.card-title { font-size: 13px; font-weight: 500; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+.form-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.form-row label { font-size: 12px; color: var(--text2); min-width: 90px; }
+input[type=text], input[type=number], select {
+  font-size: 13px; padding: 7px 10px; border: 0.5px solid var(--border2);
+  border-radius: var(--radius); background: var(--bg); color: var(--text);
+  font-family: inherit;
+}
+input:focus, select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+.btn { font-size: 13px; padding: 7px 14px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-family: inherit; }
+.btn:hover { background: var(--bg2); }
+.btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn-primary:hover { opacity: 0.82; }
+.btn-danger { color: var(--red); border-color: rgba(163,45,45,0.3); }
+.btn-danger:hover { background: var(--red-bg); }
+.btn-success { color: var(--green); border-color: rgba(59,109,17,0.3); }
+.btn-success:hover { background: var(--green-bg); }
+.staff-list { display: grid; gap: 6px; }
+.staff-row { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--bg2); border-radius: var(--radius); }
+.staff-name { font-weight: 500; font-size: 13px; min-width: 72px; }
+.staff-meta { font-size: 11px; color: var(--text2); flex: 1; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 500; white-space: nowrap; }
+.badge-vet { background: var(--blue-bg); color: var(--blue); }
+.badge-mid { background: var(--green-bg); color: var(--green); }
+.badge-new { background: var(--amber-bg); color: var(--amber); }
+.badge-short { background: #FBEAF0; color: #72243E; }
+.badge-part { background: #EEEDFE; color: #3C3489; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem; }
+@media (max-width: 500px) { .grid3 { grid-template-columns: 1fr; } }
+.metric { text-align: center; }
+.metric-num { font-size: 26px; font-weight: 600; }
+.metric-label { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.progress-bar { height: 5px; background: var(--bg2); border-radius: 99px; margin-top: 6px; }
+.progress-fill { height: 5px; background: #1D9E75; border-radius: 99px; transition: width 0.4s; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 8px; }
+.cal-header { text-align: center; font-size: 11px; font-weight: 500; color: var(--text2); padding: 4px 0; }
+.cal-day { min-height: 52px; border: 0.5px solid var(--border); border-radius: 5px; padding: 4px; font-size: 11px; cursor: pointer; background: var(--bg); transition: background 0.1s; }
+.cal-day:hover { background: var(--bg2); }
+.cal-day.empty { background: none; border-color: transparent; cursor: default; }
+.cal-day.sunday .dn { color: var(--red); }
+.cal-day.saturday .dn { color: var(--blue); }
+.cal-day.has-off { background: #FFF4F4; }
+@media (prefers-color-scheme: dark) { .cal-day.has-off { background: #3a1f1f; } }
+.dn { font-weight: 500; font-size: 12px; margin-bottom: 2px; }
+.dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 1px; background: var(--red); }
+.tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.tag { font-size: 11px; padding: 3px 8px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: 99px; display: flex; align-items: center; gap: 4px; }
+.tag button { border: none; background: none; padding: 0 0 0 2px; font-size: 13px; cursor: pointer; color: var(--text3); line-height: 1; }
+.tag button:hover { color: var(--red); }
+.alert { padding: 8px 12px; border-radius: var(--radius); font-size: 13px; margin-bottom: 6px; display: flex; align-items: flex-start; gap: 6px; }
+.alert-warn { background: var(--amber-bg); color: var(--amber); border: 0.5px solid rgba(186,117,23,0.3); }
+.alert-error { background: var(--red-bg); color: var(--red); border: 0.5px solid rgba(163,45,45,0.3); }
+.alert-ok { background: var(--green-bg); color: var(--green); border: 0.5px solid rgba(59,109,17,0.3); }
+.shift-wrap { overflow-x: auto; }
+table.shift-table { border-collapse: collapse; font-size: 11px; width: 100%; }
+.shift-table th, .shift-table td { border: 0.5px solid var(--border); padding: 4px 3px; text-align: center; white-space: nowrap; }
+.shift-table th { background: var(--bg2); font-weight: 500; font-size: 10px; }
+.shift-table td:first-child { font-weight: 500; font-size: 12px; text-align: left; padding-left: 8px; position: sticky; left: 0; background: var(--bg); z-index: 1; }
+.sc { border-radius: 3px; padding: 2px 3px; font-size: 10px; display: inline-block; min-width: 18px; }
+.sc-ok { background: var(--green-bg); color: var(--green); }
+.sc-warn { background: var(--amber-bg); color: var(--amber); }
+.sc-error { background: var(--red-bg); color: var(--red); }
+.sc-off { background: var(--bg2); color: var(--text3); }
+.sc-click { cursor: pointer; }
+.sc-click:hover { opacity: 0.75; }
+.edit-panel { background: var(--bg2); border: 0.5px solid var(--border2); border-radius: var(--radius-lg); padding: 1rem; margin-bottom: 1rem; }
+.edit-panel .form-row { flex-wrap: nowrap; }
+.flex-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1rem; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 1rem; }
+.section-title { font-size: 15px; font-weight: 500; }
+.day-warn-marker { font-size: 9px; }
+.data-bar { display: flex; gap: 6px; align-items: center; background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 8px 14px; margin-bottom: 1rem; flex-wrap: wrap; }
+.data-bar span { font-size: 12px; color: var(--text2); margin-right: 4px; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); font-size: 13px; padding: 10px 20px; border-radius: 99px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; white-space: nowrap; }
+.toast.show { opacity: 1; }
+#load-input { display: none; }
+</style>
+</head>
+<body>
+<div class="app-wrapper">
+
+  <div class="top-bar">
+    <div>
+      <h1><i class="ti ti-calendar-stats"></i> シフト作成アプリ</h1>
+      <div class="sub" id="month-label">2026年7月</div>
+    </div>
+    <div class="month-nav">
+      <button onclick="prevMonth()" title="前の月"><i class="ti ti-chevron-left"></i></button>
+      <button onclick="nextMonth()" title="次の月"><i class="ti ti-chevron-right"></i></button>
+    </div>
+  </div>
+
+  <div class="data-bar">
+    <span><i class="ti ti-database"></i> データ</span>
+    <button class="btn" onclick="saveData()"><i class="ti ti-download"></i> 保存 (.json)</button>
+    <button class="btn" onclick="document.getElementById('load-input').click()"><i class="ti ti-upload"></i> 読み込む</button>
+    <input type="file" id="load-input" accept=".json" onchange="loadData(event)">
+    <span id="data-status" style="font-size:11px; color:var(--text3); margin-left:4px;"></span>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-btn-staff" onclick="showTab('staff')"><i class="ti ti-users"></i> スタッフ</button>
+    <button class="tab" id="tab-btn-constraints" onclick="showTab('constraints')"><i class="ti ti-calendar-off"></i> 制約設定</button>
+    <button class="tab" id="tab-btn-generate" onclick="showTab('generate')"><i class="ti ti-wand"></i> 自動生成</button>
+    <button class="tab" id="tab-btn-adjust" onclick="showTab('adjust')"><i class="ti ti-adjustments"></i> 手動調整</button>
+  </div>
+
+  <!-- ========== スタッフ ========== -->
+  <div id="tab-staff" class="section active">
+    <div class="card">
+      <div class="card-title"><i class="ti ti-user-plus"></i> 新規スタッフ登録</div>
+      <div class="form-row"><label>氏名</label><input type="text" id="new-name" placeholder="例: 山田 花子" style="width:140px;"></div>
+      <div class="form-row">
+        <label>勤務区分</label>
+        <select id="new-type">
+          <option value="full">フルタイム</option>
+          <option value="short">時短勤務</option>
+          <option value="part">パート</option>
+        </select>
+        <label>経験区分</label>
+        <select id="new-level">
+          <option value="vet">ベテラン</option>
+          <option value="mid">中堅</option>
+          <option value="new">新人</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>デフォルト時間帯</label>
+        <select id="new-shift">
+          <option value="early">早番 (6:45〜)</option>
+          <option value="regular">通常 (8:30〜16:00)</option>
+          <option value="late">遅番 (〜17:00)</option>
+          <option value="mid">中番 (9:00〜16:00)</option>
+          <option value="short1">時短 (9:30〜14:30)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>週勤務日数</label>
+        <input type="number" id="new-days" value="5" min="1" max="6" style="width:60px;">
+        <span style="font-size:12px; color:var(--text2);">日/週</span>
+      </div>
+      <div class="form-row">
+        <label>希望休（曜日）</label>
+        <span style="display:flex; gap:6px; flex-wrap:wrap;">
+          <label style="min-width:auto; font-size:12px;"><input type="checkbox" class="pref-off" value="0"> 日</label>
+          <label style="min-width:auto; font-size:12px;"><input type="checkbox" class="pref-off" value="1"> 月</label>
+          <label style="min-width:auto; font-size:12px;"><input type="checkbox" class="pref-off" value="2"> 火</label>
+          <label style="min-width:auto; font-size:12px;"><input type="checkbox" class="pref-off" value="3"> 水</label>
+          <label style="min-width:auto; font-size:12px;"><input type="checkbox" class="pref-off" value="4"> 木</label>
+          <label style="min-width:auto; font-size:12px;"><input type="checkbox" class="pref-off" value="5"> 金</label>
+          <label style="min-width:auto; font-size:12px;"><input type="checkbox" class="pref-off" value="6"> 土</label>
+        </span>
+      </div>
+      <button class="btn btn-primary" onclick="addStaff()"><i class="ti ti-plus"></i> 追加</button>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="ti ti-list"></i> 登録スタッフ一覧 <span style="font-weight:400; color:var(--text2);" id="staff-count"></span></div>
+      <div class="staff-list" id="staff-list"></div>
+    </div>
+  </div>
+
+  <!-- ========== 制約設定 ========== -->
+  <div id="tab-constraints" class="section">
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title"><i class="ti ti-calendar-off"></i> 休み希望登録</div>
+        <div class="form-row"><label>スタッフ</label><select id="off-staff" style="flex:1;"></select></div>
+        <div class="form-row">
+          <label>種別</label>
+          <select id="off-type">
+            <option value="full">終日休み</option>
+            <option value="half-am">午前半休</option>
+            <option value="half-pm">午後半休</option>
+          </select>
+        </div>
+        <div id="off-calendar"></div>
+        <div id="off-list" class="tag-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-ban"></i> 共演NG設定</div>
+        <div class="form-row"><label>スタッフA</label><select id="ng-a" style="flex:1;"></select></div>
+        <div class="form-row"><label>スタッフB</label><select id="ng-b" style="flex:1;"></select></div>
+        <div class="form-row"><label>理由（任意）</label><input type="text" id="ng-reason" placeholder="例: 人間関係" style="flex:1;"></div>
+        <button class="btn btn-primary" onclick="addNG()"><i class="ti ti-plus"></i> NG追加</button>
+        <div id="ng-list" class="tag-list"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="ti ti-shield-check"></i> 必要人員・ルール設定</div>
+      <div class="form-row"><label>1日の最低出勤数</label><input type="number" id="min-staff" value="4" min="1" max="20" style="width:60px;"><span style="font-size:12px; color:var(--text2);"> 名</span></div>
+      <div class="form-row"><label>うちベテラン最低数</label><input type="number" id="min-vet" value="1" min="0" max="10" style="width:60px;"><span style="font-size:12px; color:var(--text2);"> 名以上</span></div>
+      <div class="form-row"><label>連続勤務上限</label><input type="number" id="max-consec" value="5" min="3" max="7" style="width:60px;"><span style="font-size:12px; color:var(--text2);"> 日まで</span></div>
+    </div>
+  </div>
+
+  <!-- ========== 自動生成 ========== -->
+  <div id="tab-generate" class="section">
+    <div class="grid3">
+      <div class="card metric">
+        <div class="metric-num" id="gen-score">—</div>
+        <div class="metric-label">シフトスコア / 100</div>
+        <div class="progress-bar"><div class="progress-fill" id="score-bar" style="width:0%"></div></div>
+      </div>
+      <div class="card metric">
+        <div class="metric-num" style="color:var(--amber);" id="gen-warns">—</div>
+        <div class="metric-label">要確認日数</div>
+      </div>
+      <div class="card metric">
+        <div class="metric-num" style="color:var(--red);" id="gen-errors">—</div>
+        <div class="metric-label">問題あり日数</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="ti ti-settings"></i> 生成オプション</div>
+      <div class="form-row"><label style="min-width:auto;"><input type="checkbox" id="opt-balance" checked> ベテラン/新人バランスを優先</label></div>
+      <div class="form-row"><label style="min-width:auto;"><input type="checkbox" id="opt-ng" checked> 共演NGを厳守（緩和不可）</label></div>
+      <div class="form-row"><label style="min-width:auto;"><input type="checkbox" id="opt-consec" checked> 連続勤務上限を厳守</label></div>
+      <div class="form-row"><label style="min-width:auto;"><input type="checkbox" id="opt-wish" checked> 休み希望をできるだけ反映</label></div>
+      <div class="flex-end" style="margin-top:8px;">
+        <button class="btn btn-primary" onclick="generateShift()"><i class="ti ti-wand"></i> シフトを自動生成</button>
+      </div>
+    </div>
+    <div id="gen-alerts"></div>
+    <div id="gen-result" style="display:none;">
+      <div class="card-title" style="font-size:13px; font-weight:500; margin-bottom:8px; margin-top:4px;">生成プレビュー</div>
+      <div class="shift-wrap"><table class="shift-table" id="preview-table"></table></div>
+    </div>
+  </div>
+
+  <!-- ========== 手動調整 ========== -->
+  <div id="tab-adjust" class="section">
+    <div id="adjust-alerts" style="margin-bottom:1rem;"></div>
+    <div id="edit-panel" class="edit-panel" style="display:none;">
+      <div class="card-title"><i class="ti ti-edit"></i> セルを編集</div>
+      <div class="form-row">
+        <label>日付</label><strong id="edit-date"></strong>
+        <label style="margin-left:12px;">スタッフ</label><strong id="edit-sname"></strong>
+      </div>
+      <div class="form-row">
+        <label>シフト変更</label>
+        <select id="edit-val">
+          <option value="early">早番 (6:45〜)</option>
+          <option value="regular">通常 (8:30〜16:00)</option>
+          <option value="late">遅番 (〜17:00)</option>
+          <option value="mid">中番 (9:00〜16:00)</option>
+          <option value="short1">時短 (9:30〜14:30)</option>
+          <option value="off">休み</option>
+        </select>
+        <button class="btn btn-primary" onclick="applyEdit()">適用</button>
+        <button class="btn" onclick="closeEdit()">キャンセル</button>
+      </div>
+      <div id="edit-result"></div>
+    </div>
+    <div class="shift-wrap"><table class="shift-table" id="adjust-table"></table></div>
+    <div class="flex-end">
+      <button class="btn btn-success" onclick="exportExcel()"><i class="ti ti-file-export"></i> Excelで出力 (.xlsx)</button>
+    </div>
+  </div>
+
+</div><!-- /app-wrapper -->
+
+<script>
+let currentYear = 2026, currentMonth = 7;
+let editTarget = null;
+
+const SHIFT_LABELS = { early:'早番', regular:'通常', late:'遅番', mid:'中番', short1:'時短', off:'休み' };
+const SHIFT_ABBR   = { early:'早', regular:'通', late:'遅', mid:'中', short1:'短', off:'休' };
+
+let state = {
+  staff: [
+    { id:1,  name:'大髙',   type:'full',  level:'vet', defaultShift:'early',   preferDaysOff:[0], daysPerWeek:5 },
+    { id:2,  name:'山﨑ち', type:'full',  level:'vet', defaultShift:'regular', preferDaysOff:[0], daysPerWeek:5 },
+    { id:3,  name:'松田',   type:'full',  level:'mid', defaultShift:'regular', preferDaysOff:[0], daysPerWeek:5 },
+    { id:4,  name:'山﨑り', type:'short', level:'mid', defaultShift:'short1',  preferDaysOff:[0,6], daysPerWeek:5 },
+    { id:5,  name:'狩野',   type:'full',  level:'mid', defaultShift:'mid',     preferDaysOff:[0], daysPerWeek:5 },
+    { id:6,  name:'廣井',   type:'full',  level:'new', defaultShift:'mid',     preferDaysOff:[0], daysPerWeek:5 },
+    { id:7,  name:'渡邊',   type:'full',  level:'new', defaultShift:'mid',     preferDaysOff:[0], daysPerWeek:5 },
+    { id:8,  name:'佐藤許斐', type:'part', level:'mid', defaultShift:'mid',    preferDaysOff:[0,6], daysPerWeek:4 },
+  ],
+  ngPairs: [],
+  offRequests: {},
+  generatedShift: null
+};
+
+// ---- タブ ----
+function showTab(t) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + t).classList.add('active');
+  document.getElementById('tab-btn-' + t).classList.add('active');
+  if (t === 'constraints') renderOffCalendar();
+  if (t === 'adjust' && state.generatedShift) renderAdjustTable();
+}
+
+// ---- 月移動 ----
+function prevMonth() {
+  currentMonth--; if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+  document.getElementById('month-label').textContent = `${currentYear}年${currentMonth}月`;
+  renderOffCalendar();
+}
+function nextMonth() {
+  currentMonth++; if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+  document.getElementById('month-label').textContent = `${currentYear}年${currentMonth}月`;
+  renderOffCalendar();
+}
+
+// ---- スタッフ ----
+function addStaff() {
+  const name = document.getElementById('new-name').value.trim();
+  if (!name) { alert('氏名を入力してください'); return; }
+  const cbs = document.querySelectorAll('.pref-off');
+  const daysOff = Array.from(cbs).filter(c => c.checked).map(c => parseInt(c.value));
+  state.staff.push({
+    id: Date.now(), name,
+    type: document.getElementById('new-type').value,
+    level: document.getElementById('new-level').value,
+    defaultShift: document.getElementById('new-shift').value,
+    preferDaysOff: daysOff,
+    daysPerWeek: parseInt(document.getElementById('new-days').value)
+  });
+  document.getElementById('new-name').value = '';
+  cbs.forEach(c => c.checked = false);
+  renderStaffList(); refreshSelects();
+}
+
+function removeStaff(id) {
+  if (!confirm('削除してよいですか？')) return;
+  state.staff = state.staff.filter(s => s.id !== id);
+  renderStaffList(); refreshSelects();
+}
+
+function renderStaffList() {
+  document.getElementById('staff-count').textContent = `(${state.staff.length}名)`;
+  document.getElementById('staff-list').innerHTML = state.staff.map(s => {
+    const lvBadge = s.level==='vet' ? '<span class="badge badge-vet">ベテラン</span>' :
+                    s.level==='mid' ? '<span class="badge badge-mid">中堅</span>' :
+                    '<span class="badge badge-new">新人</span>';
+    const tyBadge = s.type==='short' ? '<span class="badge badge-short">時短</span>' :
+                    s.type==='part'  ? '<span class="badge badge-part">パート</span>' : '';
+    return `<div class="staff-row">
+      <span class="staff-name">${s.name}</span>
+      <span class="staff-meta">${SHIFT_LABELS[s.defaultShift]||''} / 週${s.daysPerWeek}日</span>
+      ${lvBadge} ${tyBadge}
+      <button class="btn btn-danger" onclick="removeStaff(${s.id})" style="margin-left:auto; padding:3px 8px; font-size:11px;"><i class="ti ti-trash"></i></button>
+    </div>`;
+  }).join('');
+}
+
+function refreshSelects() {
+  const opts = state.staff.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  ['off-staff','ng-a','ng-b'].forEach(id => { const el = document.getElementById(id); if(el) el.innerHTML = opts; });
+  renderNGList();
+}
+
+// ---- カレンダー（休み希望） ----
+function renderOffCalendar() {
+  const el = document.getElementById('off-calendar');
+  if (!el) return;
+  const dim = new Date(currentYear, currentMonth, 0).getDate();
+  const fd  = new Date(currentYear, currentMonth - 1, 1).getDay();
+  const dn  = ['日','月','火','水','木','金','土'];
+  let html = '<div class="calendar-grid">' + dn.map(d=>`<div class="cal-header">${d}</div>`).join('');
+  for (let i=0; i<fd; i++) html += '<div class="cal-day empty"></div>';
+  for (let d=1; d<=dim; d++) {
+    const dow = new Date(currentYear, currentMonth-1, d).getDay();
+    const key = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const offs = state.offRequests[key] || [];
+    const cls = `cal-day${dow===0?' sunday':dow===6?' saturday':''}${offs.length?' has-off':''}`;
+    const dots = offs.map(() => `<span class="dot"></span>`).join('');
+    html += `<div class="${cls}" onclick="toggleOff('${key}')"><div class="dn">${d}</div>${dots}</div>`;
+  }
+  html += '</div>';
+  el.innerHTML = html;
+  renderOffList();
+}
+
+function toggleOff(key) {
+  const staffId = parseInt(document.getElementById('off-staff').value);
+  const type    = document.getElementById('off-type').value;
+  const staff   = state.staff.find(s => s.id === staffId);
+  if (!staff) return;
+  if (!state.offRequests[key]) state.offRequests[key] = [];
+  const idx = state.offRequests[key].findIndex(r => r.staffId === staffId);
+  if (idx >= 0) state.offRequests[key].splice(idx, 1);
+  else state.offRequests[key].push({ staffId, name: staff.name, type });
+  if (state.offRequests[key].length === 0) delete state.offRequests[key];
+  renderOffCalendar();
+}
+
+function renderOffList() {
+  const list = document.getElementById('off-list');
+  if (!list) return;
+  const entries = [];
+  Object.entries(state.offRequests).forEach(([key, reqs]) => {
+    reqs.forEach(r => {
+      const d = new Date(key);
+      entries.push({ key, staffId: r.staffId, label: `${d.getMonth()+1}/${d.getDate()} ${r.name}` });
+    });
+  });
+  entries.sort((a,b) => a.key.localeCompare(b.key));
+  list.innerHTML = entries.map(e =>
+    `<span class="tag"><i class="ti ti-calendar-off" style="font-size:11px;"></i>${e.label}<button onclick="removeOff('${e.key}',${e.staffId})">×</button></span>`
+  ).join('');
+}
+
+function removeOff(key, staffId) {
+  if (state.offRequests[key]) {
+    state.offRequests[key] = state.offRequests[key].filter(r => r.staffId !== staffId);
+    if (!state.offRequests[key].length) delete state.offRequests[key];
+  }
+  renderOffCalendar();
+}
+
+// ---- NG ----
+function addNG() {
+  const aId = parseInt(document.getElementById('ng-a').value);
+  const bId = parseInt(document.getElementById('ng-b').value);
+  if (aId === bId) { alert('同じスタッフは選択できません'); return; }
+  if (state.ngPairs.some(p => (p.a===aId&&p.b===bId)||(p.a===bId&&p.b===aId))) { alert('すでに登録済みです'); return; }
+  state.ngPairs.push({ a: aId, b: bId, reason: document.getElementById('ng-reason').value.trim() });
+  document.getElementById('ng-reason').value = '';
+  renderNGList();
+}
+function removeNG(i) { state.ngPairs.splice(i,1); renderNGList(); }
+function renderNGList() {
+  const list = document.getElementById('ng-list');
+  if (!list) return;
+  list.innerHTML = state.ngPairs.map((p,i) => {
+    const a = state.staff.find(s=>s.id===p.a), b = state.staff.find(s=>s.id===p.b);
+    if (!a||!b) return '';
+    return `<span class="tag"><i class="ti ti-ban" style="font-size:11px;"></i>${a.name} × ${b.name}${p.reason?' ('+p.reason+')':''}
+      <button onclick="removeNG(${i})">×</button></span>`;
+  }).join('');
+}
+
+// ---- 自動生成 ----
+function generateShift() {
+  if (!state.staff.length) { alert('スタッフを登録してください'); return; }
+  const dim = new Date(currentYear, currentMonth, 0).getDate();
+  const minStaff = parseInt(document.getElementById('min-staff').value) || 4;
+  const minVet   = parseInt(document.getElementById('min-vet').value)   || 1;
+  const maxCons  = parseInt(document.getElementById('max-consec').value)|| 5;
+  const optNG    = document.getElementById('opt-ng').checked;
+  const optWish  = document.getElementById('opt-wish').checked;
+  const optCons  = document.getElementById('opt-consec').checked;
+
+  const shift = {};
+  state.staff.forEach(s => {
+    shift[s.id] = {};
+    let cons = 0;
+    for (let d=1; d<=dim; d++) {
+      const dow = new Date(currentYear, currentMonth-1, d).getDay();
+      const key = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const hasOff = optWish && (state.offRequests[key]||[]).some(r=>r.staffId===s.id);
+      const isPrefOff = s.preferDaysOff.includes(dow);
+      const isSun = dow === 0;
+      const isSat = dow === 6;
+
+      if (isSun) { shift[s.id][d]='off'; cons=0; continue; }
+      if (hasOff) { shift[s.id][d]='off'; cons=0; continue; }
+      if (optCons && cons >= maxCons) { shift[s.id][d]='off'; cons=0; continue; }
+      if (isPrefOff && Math.random()>0.25) { shift[s.id][d]='off'; cons=0; continue; }
+      if (isSat && s.daysPerWeek<=5 && Math.random()>0.4) { shift[s.id][d]='off'; cons=0; continue; }
+      shift[s.id][d] = s.defaultShift; cons++;
+    }
+  });
+
+  state.generatedShift = { year: currentYear, month: currentMonth, minStaff, minVet, data: shift };
+  const alerts = analyzeShift(shift, dim, minStaff, minVet);
+  renderGenAlerts(alerts);
+  renderPreviewTable(shift, dim);
+  document.getElementById('gen-result').style.display = 'block';
+
+  const errN  = alerts.filter(a=>a.level==='error').length;
+  const warnN = alerts.filter(a=>a.level==='warn').length;
+  const score = Math.max(0, 100 - errN*10 - warnN*3);
+  document.getElementById('gen-score').textContent = score;
+  document.getElementById('score-bar').style.width = score + '%';
+  document.getElementById('gen-warns').textContent = warnN;
+  document.getElementById('gen-errors').textContent = errN;
+}
+
+function analyzeShift(shift, dim, minStaff, minVet) {
+  minStaff = minStaff || parseInt(document.getElementById('min-staff').value) || 4;
+  minVet   = minVet   || parseInt(document.getElementById('min-vet').value)   || 1;
+  const alerts = [];
+  for (let d=1; d<=dim; d++) {
+    const dow = new Date(currentYear, currentMonth-1, d).getDay();
+    if (dow===0) continue;
+    const key = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const working = state.staff.filter(s => shift[s.id]?.[d] !== 'off');
+    if (working.length < minStaff)
+      alerts.push({ day:d, level:'error', msg:`${currentMonth}/${d}：出勤者${working.length}名（最低${minStaff}名必要）` });
+    const vets = working.filter(s=>s.level==='vet');
+    if (working.length > 0 && vets.length < minVet)
+      alerts.push({ day:d, level:'warn', msg:`${currentMonth}/${d}：ベテランが${vets.length}名のみ` });
+    (state.offRequests[key]||[]).forEach(r => {
+      if (shift[r.staffId]?.[d] !== 'off')
+        alerts.push({ day:d, level:'warn', msg:`${currentMonth}/${d}：${r.name}の休み希望が反映できていない` });
+    });
+    state.ngPairs.forEach(p => {
+      if (shift[p.a]?.[d]!=='off' && shift[p.b]?.[d]!=='off') {
+        const a=state.staff.find(s=>s.id===p.a), b=state.staff.find(s=>s.id===p.b);
+        if(a&&b) alerts.push({ day:d, level:'error', msg:`${currentMonth}/${d}：共演NG — ${a.name} × ${b.name}` });
+      }
+    });
+  }
+  return alerts;
+}
+
+function renderGenAlerts(alerts) {
+  const area = document.getElementById('gen-alerts');
+  if (!alerts.length) { area.innerHTML = '<div class="alert alert-ok"><i class="ti ti-circle-check"></i> 問題なく生成されました</div>'; return; }
+  area.innerHTML = alerts.slice(0,8).map(a =>
+    `<div class="alert alert-${a.level}"><i class="ti ti-alert-triangle"></i> ${a.msg}</div>`
+  ).join('') + (alerts.length>8 ? `<div class="alert alert-warn">他 ${alerts.length-8} 件の警告があります</div>` : '');
+}
+
+function renderPreviewTable(shift, dim) {
+  const dn = ['日','月','火','水','木','金','土'];
+  const days = Array.from({length:dim},(_,i)=>i+1);
+  let html = '<thead><tr><th>スタッフ</th>';
+  days.forEach(d => {
+    const dow = new Date(currentYear,currentMonth-1,d).getDay();
+    const col = dow===0?'color:var(--red)':dow===6?'color:var(--blue)':'';
+    html += `<th style="${col}">${d}<br>${dn[dow]}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+  state.staff.forEach(s => {
+    html += `<tr><td>${s.name}</td>`;
+    days.forEach(d => {
+      const v = shift[s.id]?.[d]||'off';
+      html += `<td><span class="sc sc-${v==='off'?'off':'ok'}">${SHIFT_ABBR[v]||'?'}</span></td>`;
+    });
+    html += '</tr>';
+  });
+  document.getElementById('preview-table').innerHTML = html + '</tbody>';
+}
+
+// ---- 手動調整 ----
+function renderAdjustTable() {
+  if (!state.generatedShift) return;
+  const { data:shift, year, month, minStaff, minVet } = state.generatedShift;
+  const dim = new Date(year, month, 0).getDate();
+  const alerts = analyzeShift(shift, dim, minStaff, minVet);
+  const problemDays = new Set(alerts.map(a=>a.day));
+  const dn = ['日','月','火','水','木','金','土'];
+  const days = Array.from({length:dim},(_,i)=>i+1);
+
+  let html = '<thead><tr><th>スタッフ</th>';
+  days.forEach(d => {
+    const dow = new Date(year,month-1,d).getDay();
+    const col = dow===0?'color:var(--red)':dow===6?'color:var(--blue)':'';
+    const bg  = problemDays.has(d) ? 'background:var(--amber-bg);' : '';
+    html += `<th style="${col}${bg}">${d}<br>${dn[dow]}${problemDays.has(d)?'<br><span class="day-warn-marker">⚠</span>':''}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+  state.staff.forEach(s => {
+    html += `<tr><td>${s.name}</td>`;
+    days.forEach(d => {
+      const v = shift[s.id]?.[d]||'off';
+      const prob = problemDays.has(d) && v!=='off';
+      const errDay = alerts.some(a=>a.day===d&&a.level==='error');
+      const cl = v==='off' ? 'sc-off' : prob ? (errDay?'sc-error':'sc-warn') : 'sc-ok';
+      html += `<td><span class="sc ${cl} sc-click" onclick="openEdit(${s.id},${d},'${v}')" title="クリックして編集">${SHIFT_ABBR[v]||'?'}</span></td>`;
+    });
+    html += '</tr>';
+  });
+  document.getElementById('adjust-table').innerHTML = html + '</tbody>';
+
+  const aArea = document.getElementById('adjust-alerts');
+  if (alerts.length) {
+    aArea.innerHTML = alerts.slice(0,5).map(a=>
+      `<div class="alert alert-${a.level}"><i class="ti ti-alert-triangle"></i> ${a.msg}</div>`
+    ).join('') + (alerts.length>5?`<div class="alert alert-warn">他 ${alerts.length-5} 件の警告があります</div>`:'');
+  } else {
+    aArea.innerHTML = '<div class="alert alert-ok"><i class="ti ti-circle-check"></i> 問題のある日はありません</div>';
+  }
+}
+
+function openEdit(staffId, day, cur) {
+  editTarget = { staffId, day };
+  const s = state.staff.find(x=>x.id===staffId);
+  document.getElementById('edit-date').textContent = `${currentMonth}/${day}`;
+  document.getElementById('edit-sname').textContent = s?.name||'';
+  document.getElementById('edit-val').value = cur;
+  document.getElementById('edit-panel').style.display = 'block';
+  document.getElementById('edit-result').innerHTML = '';
+  document.getElementById('edit-panel').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function closeEdit() { editTarget=null; document.getElementById('edit-panel').style.display='none'; }
+
+function applyEdit() {
+  if (!editTarget||!state.generatedShift) return;
+  state.generatedShift.data[editTarget.staffId][editTarget.day] = document.getElementById('edit-val').value;
+  const dim = new Date(currentYear,currentMonth,0).getDate();
+  const dayAlerts = analyzeShift(state.generatedShift.data, dim).filter(a=>a.day===editTarget.day);
+  const res = document.getElementById('edit-result');
+  res.innerHTML = dayAlerts.length
+    ? dayAlerts.map(a=>`<div class="alert alert-${a.level}" style="font-size:12px; margin-top:6px;">${a.msg}</div>`).join('')
+    : '<div class="alert alert-ok" style="font-size:12px; margin-top:6px;"><i class="ti ti-check"></i> この日の問題は解消されました</div>';
+  renderAdjustTable();
+}
+
+// ---- Excel出力 ----
+function exportExcel() {
+  if (!state.generatedShift) { alert('先にシフトを生成してください'); return; }
+  const { data:shift, year, month } = state.generatedShift;
+  const dim = new Date(year, month, 0).getDate();
+  const dn = ['日','月','火','水','木','金','土'];
+  const days = Array.from({length:dim},(_,i)=>i+1);
+  const header = ['スタッフ','経験区分','勤務形態',...days.map(d=>`${d}(${dn[new Date(year,month-1,d).getDay()]})`)];
+  const rows = state.staff.map(s => {
+    const lv = s.level==='vet'?'ベテラン':s.level==='mid'?'中堅':'新人';
+    const ty = s.type==='full'?'フルタイム':s.type==='short'?'時短':'パート';
+    return [s.name, lv, ty, ...days.map(d => { const v=shift[s.id]?.[d]||'off'; return SHIFT_LABELS[v]; })];
+  });
+  const ws = XLSX.utils.aoa_to_sheet([header,...rows]);
+  ws['!cols'] = [{wch:10},{wch:8},{wch:10},...days.map(()=>({wch:6}))];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, `${year}年${month}月シフト`);
+  XLSX.writeFile(wb, `shift_${year}_${String(month).padStart(2,'0')}.xlsx`);
+}
+
+// ---- 保存・読み込み ----
+function saveData() {
+  const payload = {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    currentYear, currentMonth,
+    staff: state.staff,
+    ngPairs: state.ngPairs,
+    offRequests: state.offRequests,
+    generatedShift: state.generatedShift
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const y = currentYear, m = String(currentMonth).padStart(2,'0');
+  a.download = `shift_data_${y}_${m}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('保存しました ✓');
+}
+
+function loadData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const d = JSON.parse(e.target.result);
+      if (!d.version || !d.staff) throw new Error('フォーマットが不正です');
+      state.staff = d.staff || [];
+      state.ngPairs = d.ngPairs || [];
+      state.offRequests = d.offRequests || {};
+      state.generatedShift = d.generatedShift || null;
+      if (d.currentYear) currentYear = d.currentYear;
+      if (d.currentMonth) currentMonth = d.currentMonth;
+      document.getElementById('month-label').textContent = `${currentYear}年${currentMonth}月`;
+      renderStaffList();
+      refreshSelects();
+      renderOffCalendar();
+      if (state.generatedShift) renderAdjustTable();
+      const saved = d.savedAt ? new Date(d.savedAt).toLocaleString('ja-JP') : '';
+      document.getElementById('data-status').textContent = `読み込み済み（保存日時: ${saved}）`;
+      showToast('データを読み込みました ✓');
+    } catch(err) {
+      alert('読み込みに失敗しました。\n' + err.message);
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ---- 初期化 ----
+renderStaffList();
+refreshSelects();
+</script>
+</body>
+</html>
